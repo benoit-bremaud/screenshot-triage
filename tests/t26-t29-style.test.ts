@@ -146,6 +146,9 @@ describe('style records (T-26 to T-29)', () => {
     }
     expect(await ws.exists('data', 'styles.jsonl')).toBe(false);
 
+    // Code-file names before a slash are tech terms, not links.
+    expect((await styleRun(ws, id, { motion: 'Three.js/WebGL motion, Next.js/React shell' })).code).toBe(0);
+
     const none = await ws.run(['style', id], JSON.stringify({ promptVersion: 'style-v1', model: 'claude-opus-5-5', genre: 'none' }));
     expect(none.code).toBe(0);
     expect(await records(ws)).toMatchObject([{ id, genre: 'none' }]);

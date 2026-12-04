@@ -37,7 +37,7 @@ const IDENTITY: readonly RegExp[] = [
   /https?:\/\/|www\./i,
   /(?:^|[^\w.])@[\w.]{2,}/,
   /\.(?:png|jpe?g|heic|heif|webp|gif|avif|svg|bmp|tiff?|mp4|mov)\b/i,
-  /\b[\w-]+\.[a-z]{2,}\//i,
+  /\b[\w-]+\.(?!(?:js|ts|css|html?)\/)[a-z]{2,}\//i,
   /\b[\w-]+\.(?:com|net|org|io|fr|co|dev|app|in|ai|me|design|studio|art|agency|xyz)\b/i,
 ];
 
