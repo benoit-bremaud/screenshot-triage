@@ -11,7 +11,8 @@ Pipeline that turns phone screenshots of Instagram dev and design posts into Cla
 - **The source is the durable record of final statuses.** `markPersonal`, `trash` and `archive` are real on every source (local `Personnel/`, `.trash/` and `.archive/` subfolders skipped by `listCaptures`, Immich albums and trash), so losing `data/` never resurfaces a personal capture.
 - **Tags are reused before created.** The triage prompt receives the current tag list from `tags`. Tags are kebab-case English.
 - **Immich API key** is scoped (asset read, download, update, delete; album read and update), named and dated per the credential rule, and never has the trash-empty permission. It lives in `.env`, never in the repository.
-- **Dependency rule**: `src/triage/`, `src/store/`, `src/effects.ts` and `src/extract/` never import the Immich SDK; only `src/sources/` does (lint rule `no-restricted-imports`).
+- **Style records stay private (ADR-0005).** `data/styles.jsonl` holds no handle, URL or filename; a personal or delete answer removes the record; only values rewritten as a genre reach the agents-skills catalogue.
+- **Dependency rule**: `src/triage/`, `src/store/`, `src/effects.ts`, `src/extract/` and `src/style/` never import the Immich SDK; only `src/sources/` does (lint rule `no-restricted-imports`).
 
 ## Conventions
 
@@ -21,4 +22,4 @@ Pipeline that turns phone screenshots of Instagram dev and design posts into Cla
 
 ## Status
 
-Brick 0 done: repository and decisions. Brick 2 done (#2): conception under `docs/architecture/diagrams/triage/`, CLI in `src/`, tests T-1 to T-15 in `tests/`, local CI only: `npm run check` (typecheck, lint, vitest with coverage ≥ 80 %) plus `gitleaks git` (8.30.1); GitHub Actions are not used (owner rule 2026-11-07, Actions billed). Brick 1 (Immich) runs in `bb-homelab`. Brick 4 code (#4): `extract`, `purge`, `notes`, tests T-16 to T-23. Archive (#15, ADR-0004): `archive`, final status `archived`, tests T-24 and T-25; the `/screenshots` skill is written in `~/.claude` under its own issue. Brick 6 (#6, local model in shadow mode) waits for the decision log.
+Brick 0 done: repository and decisions. Brick 2 done (#2): conception under `docs/architecture/diagrams/triage/`, CLI in `src/`, tests T-1 to T-15 in `tests/`, local CI only: `npm run check` (typecheck, lint, vitest with coverage ≥ 80 %) plus `gitleaks git` (8.30.1); GitHub Actions are not used (owner rule 2026-11-07, Actions billed). Brick 1 (Immich) runs in `bb-homelab`. Brick 4 code (#4): `extract`, `purge`, `notes`, tests T-16 to T-23. Archive (#15, ADR-0004): `archive`, final status `archived`, tests T-24 and T-25; the `/screenshots` skill is written in `~/.claude` under its own issue. Style records (#37, ADR-0005): `style`, `styles`, tests T-26 to T-29; design captures feed the agents-skills `ui-design` catalogue. Brick 6 (#6, local model in shadow mode) waits for the decision log.

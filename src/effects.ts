@@ -5,6 +5,7 @@ import { exists, isExisting } from './fs.js';
 import type { CaptureSource } from './sources/capture-source.js';
 import type { CaptureIndex } from './store/capture-index.js';
 import type { DecisionLog } from './store/decision-log.js';
+import { StyleRecords, stylesPath } from './store/style-records.js';
 import { contentHashOf } from './triage/capture.js';
 import { DOMAINS } from './triage/domains.js';
 import { describeEffect, type Effect } from './triage/effects.js';
@@ -107,6 +108,8 @@ const run = async (effect: Effect, deps: EffectDeps): Promise<void> => {
     case 'remove-thumbnail':
       await rm(thumbnailPath(deps.dataDir, effect.id), { force: true });
       return;
+    case 'remove-style':
+      return (await StyleRecords.load(stylesPath(deps.dataDir))).remove(effect.id);
   }
 };
 

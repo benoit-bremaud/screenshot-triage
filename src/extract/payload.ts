@@ -14,7 +14,8 @@ const EMOJI_JOINER = /(\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}]*)\u200
 
 const isVisible = (text: string): boolean => !FORBIDDEN.test(text.replace(EMOJI_JOINER, '$1'));
 
-const line = (max: number) =>
+/** A trimmed, non-empty, single visible line of at most `max` characters (NFR-4); shared with `src/style/`. */
+export const line = (max: number) =>
   z
     .string()
     .trim()

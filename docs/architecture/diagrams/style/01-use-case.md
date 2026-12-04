@@ -41,7 +41,7 @@ flowchart LR
 
 ## Use cases
 
-### UC8 — Record the visual styles of design captures (status: planned)
+### UC8 — Record the visual styles of design captures (status: CLI implemented, skill pending)
 
 - **Level**: user goal
 - **Primary actor**: Owner

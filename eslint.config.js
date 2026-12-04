@@ -57,6 +57,25 @@ const pureExtractCore = {
   },
 };
 
+/** src/style/ is pure (NFR-7): no store, sources, effects or file system. */
+const pureStyleCore = {
+  files: ['src/style/**/*.ts'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        paths: [{ name: '@immich/sdk', message: 'Only src/sources/ imports the Immich SDK.' }],
+        patterns: [
+          {
+            group: ['../store/**', '../sources/**', '../effects', '../effects.js', '../fs', '../fs.js', '../thumbnail', '../thumbnail.js', '../commands/**', '../cli.js', 'node:fs', 'node:fs/*', 'fs', 'fs/*', 'node:child_process', 'child_process', 'sharp', 'sharp/*', '@immich/sdk/*'],
+            message: 'src/style/ imports nothing from store, sources, effects, commands or the file system.',
+          },
+        ],
+      },
+    ],
+  },
+};
+
 export default tseslint.config(
   { ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'data/**'] },
   {
@@ -90,4 +109,5 @@ export default tseslint.config(
   sourceSdkOutsideSources,
   pureTriageCore,
   pureExtractCore,
+  pureStyleCore,
 );
