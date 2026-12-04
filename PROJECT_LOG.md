@@ -2,6 +2,29 @@
 
 Chronological logbook of decisions and events, complementing `git log`. Newest entry first.
 
+## 2026-12-04 — Visual style records of design captures (#37)
+
+- [ADR-0005](docs/architecture/decisions/0005-record-visual-styles-in-a-private-store.md): the style of a design capture is recorded through the CLI in the private `data/styles.jsonl` (A 460 vs B 355 skill-only Markdown, C 320 a block in the `extract` payload).
+- `style <id>`:
+  - accepts design captures in `triaged`, `extracted` or `archived`;
+  - reads a strict payload on stdin that follows the frozen catalogue template: genre, palette, mood, sectors, colours with catalogue roles and themes, and optional lines for typography, shapes, components, imagery, motion, usage and tells;
+  - leaves the status unchanged.
+- `styles` groups the records by genre and palette for the `ui-design` catalogue of agents-skills; `styles --pending` lists the design captures without a record.
+- `resolve personal|delete` removes the record first and drops damaged lines with a stderr warning.
+- The conception (use case, sequence, component and data-flow diagrams, REQ-19 to REQ-22, T-26 to T-29) was validated by the owner before any code.
+- Review:
+  - 3 adversarial rounds: 6 Must, all fixed (identity text inside text fields, dry-run record, removal order in the docs, README, AI trace in the deciders line);
+  - 1 PR review finding fixed (bare domains on link TLDs) and answered inline;
+  - checks: 256 tests, coverage 96.8 %, SonarQube passed, gitleaks clean.
+- PR #38 merged as `ba59246` with the owner's `MERGE_GATE_WAIVER`: no readable check (#36), E2E and doc coverage not run.
+- First real batch: 3 glassmorphism records (palettes `smoked-ember-glass`, `crimson-liquid-glass`) and 1 `none`; 870 design captures still pending.
+- Follow-ups:
+  - #39 (ADR-0001 to ADR-0004 deciders lines);
+  - #40 (domains in the decision-log model and prompt version);
+  - #41 (validate index rows on load);
+  - #13 (resolve on an extracted capture, already open);
+  - benoit-bremaud/agents-skills#624 (`/screenshots` style mode, glassmorphism into `ui-design`).
+
 ## 2026-11-27 — Camera roll emptied in 12 batches (#32)
 
 - First real run of `/screenshots` over the local-directory source, 2026-11-23 → 2026-11-27: 12 batches of up to 300 captures (newest `takenAt` first from batch 7), each with one answers table, one confirmation of the dry runs and one confirmation of the phone cleanup.
