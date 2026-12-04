@@ -140,6 +140,8 @@ describe('style records (T-26 to T-29)', () => {
       { tells: ['by ＠creator'] },
       { mood: ['calm', 'Calm'] },
       { model: 'dribbble.com:janedoe' },
+      { usage: 'see notion.so' },
+      { imagery: 'palette from linktr.ee' },
     ];
     for (const payload of rejected) {
       expect((await styleRun(ws, id, payload)).code, JSON.stringify(payload)).toBe(2);

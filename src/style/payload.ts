@@ -38,12 +38,19 @@ const IDENTITY: readonly RegExp[] = [
   /(?:^|[^\w.])@[\w.]{2,}/,
   /\.(?:png|jpe?g|heic|heif|webp|gif|avif|svg|bmp|tiff?|mp4|mov)\b/i,
   /\b[\w-]+\.(?!(?:js|ts|css|html?)\/)[a-z]{2,}\//i,
-  /\b[\w-]+\.(?:com|net|org|io|fr|co|dev|app|in|ai|me|design|studio|art|agency|xyz)\b/i,
 ];
+
+/** Top-level domains common in creator links; a bare `name.<tld>` with one of them is a domain. */
+const LINK_TLDS: ReadonlySet<string> = new Set(
+  'com net org io fr co dev app in ai me design studio art agency xyz so ee ly gg to tv sh cc ca de uk eu link site page website online store shop'.split(' '),
+);
+
+const namesBareDomain = (text: string): boolean =>
+  [...text.matchAll(/\b[\w-]+\.([a-z]{2,})\b/gi)].some((match) => LINK_TLDS.has((match[1] ?? '').toLowerCase()));
 
 const namesIdentity = (text: string): boolean => {
   const normal = text.normalize('NFKC');
-  return IDENTITY.some((pattern) => pattern.test(normal));
+  return IDENTITY.some((pattern) => pattern.test(normal)) || namesBareDomain(normal);
 };
 
 /** A bounded visible line (NFR-4) with no detectable handle, link or file. */
