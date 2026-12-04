@@ -48,12 +48,13 @@ describe('T-6 resolve personal / delete', () => {
     expect((await ws.rowById(id)).map((row) => row.status)).toEqual(['deleted', 'deleted']);
   });
 
-  it('pure transition: effect order is local delete, source call, each duplicate, then the primary index row last', () => {
+  it('pure transition: effect order is style record removal, local delete, source call, each duplicate, then the primary index row last', () => {
     const dup: CaptureRow = { ...doubtfulRow, ref: 'b.png', status: 'duplicate', duplicateOf: 'a.png' };
     const result = transition(doubtfulRow, { type: 'resolve', answer: 'personal', duplicates: [dup] });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.effects.map((effect) => effect.kind)).toEqual([
+      'remove-style',
       'delete-local',
       'source-mark-personal',
       'source-mark-personal',
@@ -79,7 +80,8 @@ describe('T-7 --dry-run prints the effects in order and changes nothing', () => 
   it('resolve --as delete --dry-run', async () => {
     const run = await ws.resolve(id, 'delete', ['--dry-run']);
     expect(run.code).toBe(0);
-    expect(run.out.slice(0, 3)).toEqual([
+    expect(run.out.slice(0, 4)).toEqual([
+      `dry-run: remove style record ${id} from data/styles.jsonl if present`,
       `dry-run: delete local ${id}.png`,
       `dry-run: source.trash(${id}.png)`,
       `dry-run: index: ${id} -> deleted`,

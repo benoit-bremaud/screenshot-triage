@@ -11,8 +11,9 @@ Turns the Instagram screenshots taken on a phone into knowledge that enriches or
 5. **Extract**: one sheet per capture (actionable rules, source, tags, target skill), written by the session and rendered by the CLI; technical rules verified against official docs, design rules confronted with the target skill. Design gems keep an 800 px thumbnail, outside Git.
 6. **Purge**: once the owner has read the batch's sheets, `purge` deletes the local files and trashes the Immich assets.
 7. **Enrich**: once the sheets are on `main`, one pull request per batch into the target skill's `references/field-notes.md`; a tag reaching five captures with no covering skill becomes a new-skill candidate.
+8. **Style**: a design capture's visual style (colours with roles, type, shapes, components, motion, usage) is recorded privately with `style`; `styles` groups the records by genre and palette for the style and palette catalogue of `~/.claude` (`ui-design`), rewritten as genres, never copied.
 
-Decisions and their scores: [ADR-0001](docs/architecture/decisions/0001-pipeline-decisions.md), [ADR-0002](docs/architecture/decisions/0002-classify-in-the-claude-code-session.md), [ADR-0003](docs/architecture/decisions/0003-extract-in-the-session-render-in-the-cli.md), [ADR-0004](docs/architecture/decisions/0004-archive-work-captures-out-of-the-camera-roll.md).
+Decisions and their scores: [ADR-0001](docs/architecture/decisions/0001-pipeline-decisions.md), [ADR-0002](docs/architecture/decisions/0002-classify-in-the-claude-code-session.md), [ADR-0003](docs/architecture/decisions/0003-extract-in-the-session-render-in-the-cli.md), [ADR-0004](docs/architecture/decisions/0004-archive-work-captures-out-of-the-camera-roll.md), [ADR-0005](docs/architecture/decisions/0005-record-visual-styles-in-a-private-store.md).
 
 ## Domains
 
@@ -23,16 +24,17 @@ Boundary test between design and frontend: "if the code is removed, does the adv
 
 ```
 src/cli.ts      TypeScript CLI: scan | file | doubt | resolve | status | tags (bricks 2-3), --dry-run;
-                extract | purge | notes from brick 4; archive (#15)
+                extract | purge | notes from brick 4; archive (#15); style | styles (#37)
   main.ts       bin entry point (stdin, exit code)
   commands/     one module per command
   sources/      CaptureSource port, local-directory adapter, Immich adapter (@immich/sdk, brick 3)
   triage/       domains, tag rules, decision schema, status transitions and their effects
   effects.ts    runs the effects in order, or prints them with --dry-run
-  store/        CaptureIndex (data/index.jsonl) and DecisionLog (knowledge/decisions.jsonl)
+  store/        CaptureIndex (data/index.jsonl), DecisionLog (knowledge/decisions.jsonl), StyleRecords (data/styles.jsonl)
   extract/      sheet schema, renderer and uncited-rule filter (brick 4); verification runs in the session
+  style/        style payload schema and grouping by genre and palette (#37)
 knowledge/      decisions.jsonl and, from brick 4, one Markdown sheet per capture (versioned, derived text only)
-data/           inbox, domain folders, thumbnails, index.jsonl, source.json (pinned source root) (git-ignored)
+data/           inbox, domain folders, thumbnails, index.jsonl, styles.jsonl, source.json (pinned source root) (git-ignored)
 docs/           architecture: ADRs, UML diagrams, requirements, QA
 tests/          vitest, Immich mocked at the boundary
 ```
@@ -62,13 +64,21 @@ node dist/main.js purge --source ~/Screenshots           # local delete and sour
 node dist/main.js notes --skills-dir ~/.claude/skills    # uncited rules per target skill, read from origin/main
 ```
 
-`status` lists the triaged captures still to extract, and `resolve <id> --as personal|delete` also works on a triaged capture (its sheet, if a crashed extract left one, is removed first).
+## Usage (#37, style records)
+
+```bash
+node dist/main.js styles --pending                      # design captures (triaged, extracted, archived) without a record
+node dist/main.js style <id> < style.json               # write or replace the private record in data/styles.jsonl
+node dist/main.js styles                                # records grouped by genre and palette, for the ui-design catalogue
+```
+
+`status` lists the triaged captures still to extract, and `resolve <id> --as personal|delete` also works on a triaged capture: its style record goes first, then its sheet, if a crashed extract left one.
 
 `<id>` is the first 12 hex characters of the capture's SHA-256; a filename never reaches argv. Exit codes: 0 done, 1 transition rejected, 2 usage error, 3 unexpected error. `npm run check` runs typecheck, lint and the tests; with `gitleaks git` (8.30.1) it is the whole CI, run locally; GitHub Actions are not used.
 
 ## Status
 
-Brick 0: repository created, decisions recorded. Brick 2 (triage CLI with a local-directory source): conception and code done. Brick 4 (extraction, purge, field-notes report): conception and CLI done; the `/screenshots` skill is pending, under its own issue in `~/.claude`. Archive (#15, ADR-0004): `archive` and the final status `archived` done. Brick 1 (Immich on the homelab) in `bb-homelab`. Planned: 3 Immich adapter, 5 Google Photos backlog, 6 local model in shadow mode.
+Brick 0: repository created, decisions recorded. Brick 2 (triage CLI with a local-directory source): conception and code done. Brick 4 (extraction, purge, field-notes report): conception and CLI done; the `/screenshots` skill is pending, under its own issue in `~/.claude`. Archive (#15, ADR-0004): `archive` and the final status `archived` done. Style records (#37, ADR-0005): `style` and `styles` done; the `/screenshots` style mode is written in `~/.claude`. Brick 1 (Immich on the homelab) in `bb-homelab`. Planned: 3 Immich adapter, 5 Google Photos backlog, 6 local model in shadow mode.
 
 ## Licence
 

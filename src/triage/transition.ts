@@ -213,6 +213,8 @@ const resolve = (capture: CaptureRow | undefined, answer: Answer, duplicates: re
   const sourceKind = answer === 'personal' ? 'source-mark-personal' : 'source-trash';
   // The primary row is written last: while it is still doubtful, a failed duplicate leaves a re-runnable `resolve`.
   const effects: Effect[] = [
+    // A personal or deleted capture keeps no description under `data/` (REQ-22, ADR-0005).
+    { kind: 'remove-style', id: idOf(capture.contentHash) },
     // A triaged capture may hold a sheet from a crashed `extract`: it never stays published (UC4 ext. 3b).
     ...(capture.status === 'triaged' ? sheetCleanup(capture) : []),
     { kind: 'delete-local', localName: localName(capture) },

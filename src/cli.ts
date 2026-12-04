@@ -7,6 +7,7 @@ import { archive } from './commands/archive.js';
 import { doubt, file, resolve } from './commands/decide.js';
 import { extract, notes, purge } from './commands/extract.js';
 import { scan } from './commands/scan.js';
+import { style, styles } from './commands/style.js';
 import { status, tags } from './commands/status.js';
 import { isMissing } from './fs.js';
 import { isCaptureId } from './triage/capture.js';
@@ -17,7 +18,7 @@ import { DecisionLog } from './store/decision-log.js';
 
 /** The process boundary, injectable for tests. */
 export interface CliIo {
-  /** Read only by `file`, `doubt` and `extract`, so the other commands never wait on a terminal. */
+  /** Read only by `file`, `doubt`, `extract` and `style`, so the other commands never wait on a terminal. */
   readonly readStdin: () => Promise<string>;
   /** One line per call. */
   readonly out: (line: string) => void;
@@ -37,6 +38,8 @@ export const USAGE = [
   '  purge   --source <dir> [--dry-run]            delete the extracted captures and their duplicates',
   '  archive --source <dir> [--dry-run]            move the triaged captures and their duplicates to .archive/',
   '  notes   --skills-dir <dir>                    uncited rules per target skill, from origin/main',
+  '  style   <id> [--dry-run]                      style JSON on stdin, design captures only',
+  '  styles  [--pending]                           style records by genre and palette, or captures without one',
   '  status  [--json]',
   '  tags',
   'options: --data <dir> (default ./data)  --knowledge <dir> (default ./knowledge)  --help',
@@ -65,8 +68,8 @@ const isParseArgsError = (error: unknown): error is Error =>
   error instanceof Error && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS');
 
 /** Commands that take a capture id; the others take no positional argument. */
-const ID_COMMANDS: ReadonlySet<string> = new Set(['file', 'doubt', 'resolve', 'extract']);
-const COMMANDS: ReadonlySet<string> = new Set([...ID_COMMANDS, 'scan', 'purge', 'archive', 'notes', 'status', 'tags']);
+const ID_COMMANDS: ReadonlySet<string> = new Set(['file', 'doubt', 'resolve', 'extract', 'style']);
+const COMMANDS: ReadonlySet<string> = new Set([...ID_COMMANDS, 'scan', 'purge', 'archive', 'notes', 'status', 'tags', 'styles']);
 
 const dispatch = async (argv: readonly string[], io: CliIo): Promise<number> => {
   const { values, positionals } = parseArgs({
@@ -80,6 +83,7 @@ const dispatch = async (argv: readonly string[], io: CliIo): Promise<number> => 
       'skills-dir': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
+      pending: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
   });
@@ -89,7 +93,7 @@ const dispatch = async (argv: readonly string[], io: CliIo): Promise<number> => 
     return command === undefined && !values.help ? EXIT_USAGE : EXIT_OK;
   }
   // Every argv check runs before the first persistent side effect, the source pin; a stdin payload
-  // is read only by `file`, `doubt` and `extract`, which never pin.
+  // is read only by `file`, `doubt`, `extract` and `style`, which never pin.
   if (!COMMANDS.has(command)) throw new UsageError(`unknown command: ${command}`);
   const unexpected = ID_COMMANDS.has(command) ? extra : [id, ...extra].filter((arg) => arg !== undefined);
   if (unexpected.length > 0) throw new UsageError(`unexpected argument: ${unexpected.join(' ')}`);
@@ -143,6 +147,10 @@ const dispatch = async (argv: readonly string[], io: CliIo): Promise<number> => 
       return status(context, values.json);
     case 'tags':
       return tags(context);
+    case 'style':
+      return style(context, id, await io.readStdin());
+    case 'styles':
+      return styles(context, values.pending);
     default:
       throw new UsageError(`unknown command: ${command}`);
   }
