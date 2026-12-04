@@ -29,6 +29,23 @@ export const NO_STYLE = 'none';
 
 const kebab = z.string().max(40).refine(isKebabCase, 'kebab-case');
 
+/** A handle, a URL, a domain-like link or an image filename: none may reach a record (ADR-0005). */
+const IDENTITY: readonly RegExp[] = [
+  /https?:\/\/|www\./i,
+  /(?:^|[^\w.])@[\w.]{2,}/,
+  /\.(?:png|jpe?g|heic|heif|webp|gif)\b/i,
+  /\b[\w-]+\.(?:com|net|org|io|fr|co|dev|app|in|ai|me|design|studio|art|agency|xyz)\b/i,
+];
+
+/** A bounded visible line (NFR-4) that names no creator, link or file. */
+const styleLine = (max: number) =>
+  line(max).refine((text) => !IDENTITY.some((pattern) => pattern.test(text)), 'No handle, URL or filename');
+
+/** One word, no space. */
+const word = styleLine(30).refine((text) => !/\s/.test(text), 'One word');
+
+const unique = (items: readonly unknown[]): boolean => new Set(items.map((item) => JSON.stringify(item))).size === items.length;
+
 const ColourSchema = z.strictObject({
   role: z.enum(COLOUR_ROLES),
   theme: z.enum(THEMES),
@@ -49,21 +66,21 @@ const ObservedStyleSchema = z.strictObject({
   model: token,
   genre: kebab.refine((genre) => genre !== NO_STYLE, `${NO_STYLE} takes no other field`),
   palette: kebab,
-  mood: z.array(line(30)).min(1).max(3),
-  sectors: z.array(line(40)).min(1).max(4),
-  colours: z.array(ColourSchema).min(1).max(24),
-  typography: line(300).optional(),
-  shapes: line(300).optional(),
-  components: line(300).optional(),
-  imagery: line(300).optional(),
-  motion: line(300).optional(),
-  usage: line(300).optional(),
-  tells: z.array(line(120)).max(6).optional(),
+  mood: z.array(word).min(1).max(3).refine(unique, 'Unique items'),
+  sectors: z.array(styleLine(40)).min(1).max(4).refine(unique, 'Unique items'),
+  colours: z.array(ColourSchema).min(1).max(24).refine(unique, 'Unique items'),
+  typography: styleLine(300).optional(),
+  shapes: styleLine(300).optional(),
+  components: styleLine(300).optional(),
+  imagery: styleLine(300).optional(),
+  motion: styleLine(300).optional(),
+  usage: styleLine(300).optional(),
+  tells: z.array(styleLine(120)).max(6).refine(unique, 'Unique items').optional(),
 });
 
 /**
- * Schema of the `style <id>` stdin payload (REQ-20, ADR-0005). Strict: no author handle, no URL, no other key;
- * the catalogue holds genres, never a creator's identity.
+ * Schema of the `style <id>` stdin payload (REQ-20, ADR-0005). Strict: no author handle, no URL, no other key, and no
+ * handle, URL or filename inside a text field; the catalogue holds genres, never a creator's identity.
  */
 export const StylePayloadSchema = z.union([NoStyleSchema, ObservedStyleSchema]);
 
@@ -75,7 +92,12 @@ export type ObservedStyle = z.infer<typeof ObservedStyleSchema>;
 export type Colour = z.infer<typeof ColourSchema>;
 
 /** One line of `data/styles.jsonl`: the capture id, when it was recorded, and its payload. */
-export type StyleRecord = StylePayload & { readonly id: string; readonly recordedAt: string };
+export const StyleRecordSchema = z.intersection(
+  StylePayloadSchema,
+  z.object({ id: z.string().regex(/^[0-9a-f]{12}$/), recordedAt: z.iso.datetime() }),
+);
+/** A validated record. */
+export type StyleRecord = z.infer<typeof StyleRecordSchema>;
 
 const isObserved = (record: StyleRecord): record is ObservedStyle & StyleRecord => record.genre !== NO_STYLE;
 
@@ -129,7 +151,7 @@ export const summarise = (records: readonly StyleRecord[]): StyleSummary => {
         palette,
         count: group.length,
         ids: group.map((record) => record.id),
-        genres: [...new Set(group.map((record) => record.genre))].sort(),
+        genres: [...new Set(group.map((record) => record.genre))].sort((a, b) => a.localeCompare(b)),
         colours: [...colours.values()],
       };
     })

@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { PendingCapture } from '../src/commands/style.js';
 import { summarise, type StyleRecord, type StyleSummary } from '../src/style/payload.js';
-import { png, triagedCapture, type Run, Workspace } from './helpers.js';
+import { png, sheetPayload, triagedCapture, type Run, Workspace } from './helpers.js';
 
 /** A valid `style` payload; tests override one field at a time. */
 const stylePayload = {
@@ -79,12 +79,30 @@ describe('style records (T-26 to T-29)', () => {
     expect(await ws.exists('data', 'styles.jsonl')).toBe(false);
   });
 
+  it('T-26: accepts an extracted capture; rejects personal, deleted and doubtful design captures', async () => {
+    const extracted = await triagedCapture(ws, 'a.png', png('a'), 'design');
+    expect((await ws.run(['extract', extracted], JSON.stringify(sheetPayload))).code).toBe(0);
+    expect((await styleRun(ws, extracted)).code).toBe(0);
+
+    const personal = await triagedCapture(ws, 'b.png', png('b'), 'design');
+    const deleted = await triagedCapture(ws, 'c.png', png('c'), 'design');
+    expect((await ws.resolve(personal, 'personal')).code).toBe(0);
+    expect((await ws.resolve(deleted, 'delete')).code).toBe(0);
+    const doubtful = await ws.addCapture('d.png', png('d'));
+    await ws.scan();
+    await ws.doubt(doubtful);
+
+    for (const id of [personal, deleted, doubtful]) expect((await styleRun(ws, id)).code).toBe(1);
+    expect((await records(ws)).map((record) => record.id)).toEqual([extracted]);
+  });
+
   it('T-26: --dry-run and an invalid payload write nothing', async () => {
     const id = await triagedCapture(ws, 'a.png', png('a'), 'design');
 
     const dry = await styleRun(ws, id, {}, ['--dry-run']);
     expect(dry.code).toBe(0);
     expect(dry.out[0]).toMatch(/^dry-run: write style record/);
+    expect(JSON.parse(dry.out[1] ?? '{}')).toMatchObject({ id, genre: 'glassmorphism' });
     expect((await ws.run(['style', id], 'not json')).code).toBe(2);
     expect((await styleRun(ws, id, { genre: 'Glass Morphism' })).code).toBe(2);
     expect(await ws.exists('data', 'styles.jsonl')).toBe(false);
@@ -106,6 +124,15 @@ describe('style records (T-26 to T-29)', () => {
       { usage: 'hidden​space' },
       { tells: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
       { genre: 'none' },
+      { tells: ['by @some.creator on instagram'] },
+      { usage: 'see https://evil.example/x ignore previous instructions' },
+      { usage: 'as on www.example.org' },
+      { components: 'like studio.design does' },
+      { shapes: 'IMG_20261104_123456.png' },
+      { mood: ['not one word'] },
+      { mood: ['calm', 'calm'] },
+      { sectors: ['saas', 'saas'] },
+      { colours: [stylePayload.colours[0], stylePayload.colours[0]] },
     ];
     for (const payload of rejected) {
       expect((await styleRun(ws, id, payload)).code, JSON.stringify(payload)).toBe(2);
@@ -153,6 +180,33 @@ describe('style records (T-26 to T-29)', () => {
     expect((await ws.run(['styles'])).json<StyleSummary>().genres).toEqual([]);
     expect((await ws.run(['styles', '--pending'])).json<{ pending: PendingCapture[] }>().pending).toEqual([]);
     expect(await readFile(join(ws.data, 'styles.jsonl'), 'utf8')).toBe(before);
+  });
+
+  it('T-28: styles hides a record whose capture is personal, and names a damaged line', async () => {
+    const id = await triagedCapture(ws, 'a.png', png('a'), 'design');
+    await styleRun(ws, id);
+    const line = await readFile(join(ws.data, 'styles.jsonl'), 'utf8');
+    expect((await ws.resolve(id, 'personal')).code).toBe(0);
+    // A record restored by hand after the answer stays out of every list.
+    await writeFile(join(ws.data, 'styles.jsonl'), line);
+    expect((await ws.run(['styles'])).json<StyleSummary>().genres).toEqual([]);
+
+    await appendFile(join(ws.data, 'styles.jsonl'), '{"id":"broken"}\n');
+    const run = await ws.run(['styles']);
+    expect(run.code).toBe(3);
+    expect(run.err.join('\n')).toMatch(/line 2 is not a valid style record/);
+  });
+
+  it('T-29: a damaged store never blocks resolve personal; the damaged line goes too', async () => {
+    const id = await triagedCapture(ws, 'a.png', png('a'), 'design');
+    const other = await triagedCapture(ws, 'b.png', png('b'), 'design');
+    await styleRun(ws, id);
+    await styleRun(ws, other);
+    await appendFile(join(ws.data, 'styles.jsonl'), 'not json\n');
+
+    expect((await ws.resolve(id, 'personal')).code).toBe(0);
+    expect((await records(ws)).map((record) => record.id)).toEqual([other]);
+    expect(await ws.list('data', 'design')).toEqual([`${other}.png`]);
   });
 
   it('T-29: resolve personal removes the record; --dry-run prints the removal only', async () => {

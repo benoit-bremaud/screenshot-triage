@@ -2,10 +2,35 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { isMissing } from '../fs.js';
-import type { StyleRecord } from '../style/payload.js';
+import { StyleRecordSchema, type StyleRecord } from '../style/payload.js';
 
 /** Where the style records live, under `data/` (git-ignored, ADR-0005). */
 export const stylesPath = (dataDir: string): string => join(dataDir, 'styles.jsonl');
+
+const readLines = async (path: string): Promise<string[]> => {
+  try {
+    return (await readFile(path, 'utf8')).split('\n').filter((line) => line.trim() !== '');
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+};
+
+const writeLines = async (path: string, lines: readonly string[]): Promise<void> => {
+  await mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp`;
+  await writeFile(tmp, lines.length === 0 ? '' : `${lines.join('\n')}\n`, 'utf8');
+  await rename(tmp, path);
+};
+
+const parseRecord = (line: string): StyleRecord | undefined => {
+  try {
+    const parsed = StyleRecordSchema.safeParse(JSON.parse(line));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * The private store `data/styles.jsonl`, one record per capture id (REQ-19). Loaded whole, rewritten whole
@@ -16,22 +41,29 @@ export class StyleRecords {
 
   private constructor(private readonly path: string) {}
 
-  /** A missing file is an empty store; a malformed line throws. */
+  /** A missing file is an empty store; a line that is not a valid record throws with its number. */
   static async load(path: string): Promise<StyleRecords> {
     const store = new StyleRecords(path);
-    let text: string;
-    try {
-      text = await readFile(path, 'utf8');
-    } catch (error) {
-      if (isMissing(error)) return store;
-      throw error;
-    }
-    for (const line of text.split('\n')) {
-      if (line.trim() === '') continue;
-      const record = JSON.parse(line) as StyleRecord;
+    for (const [number, line] of (await readLines(path)).entries()) {
+      const record = parseRecord(line);
+      if (record === undefined) throw new Error(`${path} line ${String(number + 1)} is not a valid style record`);
       store.records.set(record.id, record);
     }
     return store;
+  }
+
+  /**
+   * Removes the record of an id without trusting the file (REQ-22): a line that is not a valid record is dropped
+   * too, since it may be that id's record, so a damaged file never blocks a personal answer. A no-op, file
+   * untouched, when every line is a valid record of another id.
+   */
+  static async remove(path: string, id: string): Promise<void> {
+    const lines = await readLines(path);
+    const kept = lines.filter((line) => {
+      const record = parseRecord(line);
+      return record !== undefined && record.id !== id;
+    });
+    if (kept.length !== lines.length) await writeLines(path, kept);
   }
 
   all(): readonly StyleRecord[] {
@@ -45,20 +77,6 @@ export class StyleRecords {
   /** Writes or replaces the record of its id. */
   async upsert(record: StyleRecord): Promise<void> {
     this.records.set(record.id, record);
-    await this.save();
-  }
-
-  /** Removes the record of an id; a no-op, file untouched, when there is none. */
-  async remove(id: string): Promise<void> {
-    if (!this.records.delete(id)) return;
-    await this.save();
-  }
-
-  private async save(): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true });
-    const lines = this.all().map((record) => JSON.stringify(record));
-    const tmp = `${this.path}.tmp`;
-    await writeFile(tmp, lines.length === 0 ? '' : `${lines.join('\n')}\n`, 'utf8');
-    await rename(tmp, this.path);
+    await writeLines(this.path, this.all().map((entry) => JSON.stringify(entry)));
   }
 }

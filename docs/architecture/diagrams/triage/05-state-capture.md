@@ -24,12 +24,12 @@ stateDiagram-v2
   Inbox --> Triaged: file(decision) / move to data/domain, append decision
   Inbox --> Doubtful: doubt(category, reasoning) [doubtAnswer is not work] / index row only
   Doubtful --> Inbox: resolve(work) / record the answer
-  Doubtful --> Personal: resolve(personal) / delete local file, source.markPersonal (duplicates and archived copies too), clear reasoning
-  Doubtful --> Deleted: resolve(delete) / delete local file, source.trash (duplicates and archived copies too)
+  Doubtful --> Personal: resolve(personal) / remove style record, delete local file, source.markPersonal (duplicates and archived copies too), clear reasoning
+  Doubtful --> Deleted: resolve(delete) / remove style record, delete local file, source.trash (duplicates and archived copies too)
   Triaged --> Extracted: extract(sheet) / write sheet, thumbnail if design gem
   Extracted --> Deleted: purge [sheet exists] / duplicates first, then delete local file, source.trash
-  Triaged --> Personal: resolve(personal) / delete local file, source.markPersonal (duplicates and archived copies too), clear reasoning
-  Triaged --> Deleted: resolve(delete) / delete local file, source.trash (duplicates and archived copies too)
+  Triaged --> Personal: resolve(personal) / remove style record, delete local file, source.markPersonal (duplicates and archived copies too), clear reasoning
+  Triaged --> Deleted: resolve(delete) / remove style record, delete local file, source.trash (duplicates and archived copies too)
   Triaged --> Archived: archive / duplicates first, then source.archive, keep the local copy
   Duplicate --> Archived: archive of the original, in its effect list / source.archive
   Duplicate --> Personal: resolve(personal) on the original / source.markPersonal
@@ -37,8 +37,8 @@ stateDiagram-v2
   Duplicate --> Deleted: purge of the original, in its effect list / source.trash
   Personal --> [*]
   Deleted --> [*]
-  Archived --> Personal: resolve(personal) / from .archive/, delete local copies, source.markPersonal (archived copies too), clear reasoning
-  Archived --> Deleted: resolve(delete) / from .archive/, delete local copies, source.trash (archived copies too)
+  Archived --> Personal: resolve(personal) / remove style record, from .archive/, delete local copies, source.markPersonal (archived copies too), clear reasoning
+  Archived --> Deleted: resolve(delete) / remove style record, from .archive/, delete local copies, source.trash (archived copies too)
   Archived --> [*]
   note right of Triaged
     file(decision) / re-file to the new domain, append decision with answer = correction (internal)
@@ -62,8 +62,8 @@ stateDiagram-v2
 | Inbox | `file(decision)` | Triaged | move to `data/<domain>/<id>.<ext>`, decision labels appended (skipped only on an identical log line, glossary), index row written with the reasoning, in that order | T-3 |
 | Inbox | `doubt(category, reasoning)` [doubtAnswer ≠ work] | Doubtful | index row only, nothing appended to the log | T-4 |
 | Doubtful | `resolve(work)` | Inbox | `doubtAnswer = work` on the row; the following `file` logs `answer = work` | T-5 |
-| Doubtful | `resolve(personal)` | Personal | local delete, `source.markPersonal` of the capture and its duplicates, reasoning cleared | T-6, T-14 |
-| Doubtful | `resolve(delete)` | Deleted | local delete, `source.trash` of the capture and its duplicates | T-6, T-14 |
+| Doubtful | `resolve(personal)` | Personal | style record removed (REQ-22), local delete, `source.markPersonal` of the capture and its duplicates, reasoning cleared | T-6, T-14 |
+| Doubtful | `resolve(delete)` | Deleted | style record removed (REQ-22), local delete, `source.trash` of the capture and its duplicates | T-6, T-14 |
 | Doubtful | `resolve(personal or delete) --dry-run` | Doubtful | effects printed in order, nothing changed | T-7 |
 | — | `scan --dry-run` | — | nothing changed: no copy, no row, every effect printed in order, the 2a source action included | T-7 |
 | Triaged | `file(decision)` | Triaged | first remove a sheet and thumbnail left by a crashed `extract`, then re-file to another domain folder, decision appended with `answer = correction` | T-8, T-22 |
@@ -71,15 +71,15 @@ stateDiagram-v2
 | Triaged | `extract(sheet)` | Extracted | sheet `knowledge/<domain>/<id>.md`, thumbnail if design gem, index row, in that order | T-16, T-18 |
 | Extracted | `extract(sheet)` | Extracted | sheet and thumbnail rewritten | T-16 |
 | Extracted | `purge` (its sheet exists) | Deleted | duplicates first (`source.trash`, row), then local delete, `source.trash`, the original's row last; `--dry-run` prints them | T-19 |
-| Triaged | `resolve(personal)` | Personal | first remove a sheet and thumbnail left by a crashed `extract`, then as from Doubtful (REQ-16) | T-22 |
-| Triaged | `resolve(delete)` | Deleted | first remove a sheet and thumbnail left by a crashed `extract`, then as from Doubtful (REQ-16) | T-22 |
+| Triaged | `resolve(personal)` | Personal | first remove the style record, then a sheet and thumbnail left by a crashed `extract`, then as from Doubtful (REQ-16) | T-22 |
+| Triaged | `resolve(delete)` | Deleted | first remove the style record, then a sheet and thumbnail left by a crashed `extract`, then as from Doubtful (REQ-16) | T-22 |
 | Duplicate | `resolve(personal)` on the original | Personal | `source.markPersonal` (or removal from the source when `Personnel/<id>.<ext>` already holds the identical bytes) | T-14 |
 | Duplicate | `resolve(delete)` on the original | Deleted | `source.trash` (same collision rule) | T-14 |
 | Duplicate | `purge` of the original, in its effect list | Deleted | `source.trash`, index row, before the original's row | T-19 |
 | Triaged | `archive` | Archived | first remove a sheet and thumbnail left by a crashed `extract`, then duplicates (`source.archive`, row), then `source.archive` of the original and its row last; local copy kept, nothing logged; `--dry-run` prints them | T-24 |
 | Duplicate | `archive` of the original, in its effect list | Archived | `source.archive` (removal when `.archive/<id>.<ext>` already holds the identical bytes), index row, before the original's row | T-24 |
 | — | `scan` [id still in `.archive/`] | Archived | row with `duplicateOf` (the same ref re-synced keeps its archived row, domain and tags), `source.archive` (collision rule) | T-25 |
-| Archived | `resolve(personal)` | Personal | the source finds the file in `.archive/`, every local copy deleted, `source.markPersonal` of the capture and its archived copies, reasoning cleared (ADR-0004 decision 3) | T-24 |
+| Archived | `resolve(personal)` | Personal | style record removed first (REQ-22); the source finds the file in `.archive/`, every local copy deleted, `source.markPersonal` of the capture and its archived copies, reasoning cleared (ADR-0004 decision 3) | T-24 |
 | Archived | `resolve(delete)` | Deleted | same, `source.trash` | T-24 |
 | Archived (copy) | `resolve(personal or delete)` on its doubtful or triaged original (a failed `archive` left it archived) | Personal / Deleted | source call from `.archive/`, index row, in the original's effect list | T-25 |
 

@@ -7,10 +7,10 @@ import type { Status } from '../triage/status.js';
 import { EXIT_OK, EXIT_REJECTED, entryOf, rowForId, UsageError, type CommandContext } from './context.js';
 
 /** The statuses whose design captures can be observed: their local copy is still under `data/` (REQ-19). */
-const OBSERVABLE: readonly Status[] = ['triaged', 'extracted', 'archived'];
+const OBSERVABLE: ReadonlySet<Status> = new Set(['triaged', 'extracted', 'archived']);
 
 const isObservable = (row: CaptureRow): boolean =>
-  row.domain === 'design' && OBSERVABLE.includes(row.status) && (row.duplicateOf ?? row.ref) === row.ref;
+  row.domain === 'design' && OBSERVABLE.has(row.status) && (row.duplicateOf ?? row.ref) === row.ref;
 
 /**
  * `style <id> [--dry-run]` (UC8, REQ-19): writes or replaces the style record of a design capture in
@@ -34,6 +34,7 @@ export const style = async (context: CommandContext, id: string | undefined, std
   const record: StyleRecord = { ...parsed.data, id: idOf(row.contentHash), recordedAt: context.now().toISOString() };
   if (context.dryRun) {
     context.out(`dry-run: write style record ${record.id} in ${stylesPath(context.dataDir)}`);
+    context.out(JSON.stringify(record));
   } else {
     const records = await StyleRecords.load(stylesPath(context.dataDir));
     await records.upsert(record);
@@ -57,16 +58,18 @@ export interface PendingCapture {
 export const styles = async (context: CommandContext, pending: boolean): Promise<number> => {
   const records = await StyleRecords.load(stylesPath(context.dataDir));
   if (pending) {
-    const seen = new Set<string>();
-    const list: PendingCapture[] = [];
+    const rows = new Map<string, CaptureRow>();
     for (const row of context.index.all().filter(isObservable)) {
       const id = idOf(row.contentHash);
-      if (records.has(id) || seen.has(id)) continue;
-      seen.add(id);
-      // An allowlist: the OCR text and reasoning of the row stay in the private index.
-      const { path } = await entryOf(context, row);
-      list.push({ id, path, tags: row.tags ?? [] });
+      if (!records.has(id) && !rows.has(id)) rows.set(id, row);
     }
+    const list: PendingCapture[] = await Promise.all(
+      [...rows].map(async ([id, row]) => {
+        // An allowlist: the OCR text and reasoning of the row stay in the private index.
+        const { path } = await entryOf(context, row);
+        return { id, path, tags: row.tags ?? [] };
+      }),
+    );
     context.out(JSON.stringify({ pending: list }));
     return EXIT_OK;
   }

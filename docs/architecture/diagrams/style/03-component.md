@@ -42,5 +42,5 @@ flowchart LR
 ## Notes
 
 - `src/style/` is pure and imports neither `src/sources/`, `src/store/` nor `node:fs` (NFR-7); it reuses the bounded visible line of `src/extract/payload.ts` (NFR-4).
-- `resolve personal|delete` appends a `remove-style` effect after its existing ones; `src/effects.ts` runs it through `StyleRecords`.
+- `resolve personal|delete` puts a `remove-style` effect first, before the local delete and the source calls; `src/effects.ts` runs it through `StyleRecords.remove`, which drops a damaged line too, so a broken store never blocks a personal answer.
 - No source call and no transition: `style` changes no status, so `src/triage/transition.ts` only gains the `remove-style` effect on `resolve`.

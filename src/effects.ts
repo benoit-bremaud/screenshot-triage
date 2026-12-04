@@ -109,7 +109,7 @@ const run = async (effect: Effect, deps: EffectDeps): Promise<void> => {
       await rm(thumbnailPath(deps.dataDir, effect.id), { force: true });
       return;
     case 'remove-style':
-      return (await StyleRecords.load(stylesPath(deps.dataDir))).remove(effect.id);
+      return StyleRecords.remove(stylesPath(deps.dataDir), effect.id);
   }
 };
 
