@@ -65,7 +65,7 @@ flowchart LR
 
 - 4a. The capture shows no recognisable style (a tip, a tool list): the record holds genre `none`, so the capture leaves the pending list.
 - 4b. The capture looks personal or holds private text: the skill stops reading it, writes no record and lists its id for the owner, who may answer `personal` or `delete` with `resolve` (ADR-0004 decision 3).
-- 5a. The payload is invalid (schema, length, control character, unknown key such as a handle or a URL): system rejects it with the reason and writes nothing; the skill may retry once.
+- 5a. The payload is invalid (schema, length, control character, unknown key such as a handle or a URL, a detectable handle, URL, domain or filename inside a text field): system rejects it with the reason and writes nothing; the skill may retry once.
 - 5b. The capture is not `design`, or not `triaged`, `extracted` or `archived`: system rejects it (exit 1).
 - 5c. The capture already has a record: system replaces it (correction).
 

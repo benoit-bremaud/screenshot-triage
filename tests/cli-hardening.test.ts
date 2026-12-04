@@ -249,6 +249,7 @@ describe('Codex review on PR #9, third pass', () => {
       log: new DecisionLog(join(ws.knowledge, 'decisions.jsonl')),
       dryRun: false,
       out: () => undefined,
+      err: () => undefined,
     };
 
     const copy = runEffects([{ kind: 'copy-to-inbox', ref: 'a.png', localName: `${id}.png`, contentHash: '0'.repeat(64) }], deps);

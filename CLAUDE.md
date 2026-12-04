@@ -11,7 +11,7 @@ Pipeline that turns phone screenshots of Instagram dev and design posts into Cla
 - **The source is the durable record of final statuses.** `markPersonal`, `trash` and `archive` are real on every source (local `Personnel/`, `.trash/` and `.archive/` subfolders skipped by `listCaptures`, Immich albums and trash), so losing `data/` never resurfaces a personal capture.
 - **Tags are reused before created.** The triage prompt receives the current tag list from `tags`. Tags are kebab-case English.
 - **Immich API key** is scoped (asset read, download, update, delete; album read and update), named and dated per the credential rule, and never has the trash-empty permission. It lives in `.env`, never in the repository.
-- **Style records stay private (ADR-0005).** `data/styles.jsonl` holds no handle, URL or filename, as a key or inside a text field; a personal or delete answer removes the record first; only values rewritten as a genre reach the agents-skills catalogue.
+- **Style records stay private (ADR-0005).** `data/styles.jsonl` holds no handle, URL or filename key, and its text fields refuse the detectable forms of a handle, URL, domain or filename; a personal or delete answer removes the record first; only values rewritten as a genre reach the agents-skills catalogue.
 - **Dependency rule**: `src/triage/`, `src/store/`, `src/effects.ts`, `src/extract/` and `src/style/` never import the Immich SDK; only `src/sources/` does (lint rule `no-restricted-imports`).
 
 ## Conventions

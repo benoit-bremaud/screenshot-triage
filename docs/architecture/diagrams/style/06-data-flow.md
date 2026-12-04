@@ -42,4 +42,4 @@ flowchart LR
 
 - **D7 is git-ignored** like D1 and D2; it never holds a handle, a URL or a filename, and a personal answer removes the record (REQ-22).
 - **D8 holds rewritten values only**: no record verbatim, no capture id, no creator identity; `just check` of `~/.claude` proves the contrast pairs.
-- Residual risk: an instruction hidden in a capture reaching a style file; mitigated by the schema (bounded single lines, control characters refused, no free key), by the fold rewriting values, and by owner review of the PR.
+- Residual risk: an instruction hidden in a capture reaching a style file; mitigated by the schema (bounded single lines, control characters refused, no free key, detectable handles, URLs, domains and filenames refused in text fields), by the fold rewriting values, and by owner review of the PR.

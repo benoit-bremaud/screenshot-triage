@@ -133,6 +133,13 @@ describe('style records (T-26 to T-29)', () => {
       { mood: ['calm', 'calm'] },
       { sectors: ['saas', 'saas'] },
       { colours: [stylePayload.colours[0], stylePayload.colours[0]] },
+      { usage: 'every link on linktr.ee/creator' },
+      { imagery: 'cover from notion.so/x' },
+      { shapes: 'hero.avif' },
+      { motion: 'loop.mp4' },
+      { tells: ['by ＠creator'] },
+      { mood: ['calm', 'Calm'] },
+      { model: 'dribbble.com:janedoe' },
     ];
     for (const payload of rejected) {
       expect((await styleRun(ws, id, payload)).code, JSON.stringify(payload)).toBe(2);
@@ -195,6 +202,10 @@ describe('style records (T-26 to T-29)', () => {
     const run = await ws.run(['styles']);
     expect(run.code).toBe(3);
     expect(run.err.join('\n')).toMatch(/line 2 is not a valid style record/);
+
+    // A hand-added key makes a line invalid too: records are as strict as payloads.
+    await writeFile(join(ws.data, 'styles.jsonl'), line.replace('{', '{"handle":"x",'));
+    expect((await ws.run(['styles'])).err.join('\n')).toMatch(/line 1 is not a valid style record/);
   });
 
   it('T-29: a damaged store never blocks resolve personal; the damaged line goes too', async () => {
@@ -204,7 +215,9 @@ describe('style records (T-26 to T-29)', () => {
     await styleRun(ws, other);
     await appendFile(join(ws.data, 'styles.jsonl'), 'not json\n');
 
-    expect((await ws.resolve(id, 'personal')).code).toBe(0);
+    const resolved = await ws.resolve(id, 'personal');
+    expect(resolved.code).toBe(0);
+    expect(resolved.err).toEqual(['warning: dropped 1 damaged line(s) of data/styles.jsonl']);
     expect((await records(ws)).map((record) => record.id)).toEqual([other]);
     expect(await ws.list('data', 'design')).toEqual([`${other}.png`]);
   });

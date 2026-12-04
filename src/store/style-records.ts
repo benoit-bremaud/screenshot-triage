@@ -55,15 +55,14 @@ export class StyleRecords {
   /**
    * Removes the record of an id without trusting the file (REQ-22): a line that is not a valid record is dropped
    * too, since it may be that id's record, so a damaged file never blocks a personal answer. A no-op, file
-   * untouched, when every line is a valid record of another id.
+   * untouched, when every line is a valid record of another id. Returns the number of damaged lines dropped.
    */
-  static async remove(path: string, id: string): Promise<void> {
+  static async remove(path: string, id: string): Promise<number> {
     const lines = await readLines(path);
-    const kept = lines.filter((line) => {
-      const record = parseRecord(line);
-      return record !== undefined && record.id !== id;
-    });
+    const records = lines.map(parseRecord);
+    const kept = lines.filter((_, at) => records[at] !== undefined && records[at].id !== id);
     if (kept.length !== lines.length) await writeLines(path, kept);
+    return records.filter((record) => record === undefined).length;
   }
 
   all(): readonly StyleRecord[] {

@@ -58,6 +58,8 @@ export interface EffectDeps {
   /** With `--dry-run` every effect is printed through `out` and nothing is applied. */
   readonly dryRun: boolean;
   readonly out: (line: string) => void;
+  /** Warnings that must not mix with the JSON on stdout. */
+  readonly err: (line: string) => void;
 }
 
 /**
@@ -108,8 +110,11 @@ const run = async (effect: Effect, deps: EffectDeps): Promise<void> => {
     case 'remove-thumbnail':
       await rm(thumbnailPath(deps.dataDir, effect.id), { force: true });
       return;
-    case 'remove-style':
-      return StyleRecords.remove(stylesPath(deps.dataDir), effect.id);
+    case 'remove-style': {
+      const damaged = await StyleRecords.remove(stylesPath(deps.dataDir), effect.id);
+      if (damaged > 0) deps.err(`warning: dropped ${String(damaged)} damaged line(s) of data/styles.jsonl`);
+      return;
+    }
   }
 };
 

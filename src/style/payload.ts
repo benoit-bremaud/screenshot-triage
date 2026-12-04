@@ -29,22 +29,35 @@ export const NO_STYLE = 'none';
 
 const kebab = z.string().max(40).refine(isKebabCase, 'kebab-case');
 
-/** A handle, a URL, a domain-like link or an image filename: none may reach a record (ADR-0005). */
+/**
+ * The detectable forms of a handle, a URL, a domain or a media filename (ADR-0005), tested on the NFKC form so a
+ * fullwidth `＠` or `．` is caught too. A bare name such as `by janedoe` cannot be detected.
+ */
 const IDENTITY: readonly RegExp[] = [
   /https?:\/\/|www\./i,
   /(?:^|[^\w.])@[\w.]{2,}/,
-  /\.(?:png|jpe?g|heic|heif|webp|gif)\b/i,
+  /\.(?:png|jpe?g|heic|heif|webp|gif|avif|svg|bmp|tiff?|mp4|mov)\b/i,
+  /\b[\w-]+\.[a-z]{2,}\//i,
   /\b[\w-]+\.(?:com|net|org|io|fr|co|dev|app|in|ai|me|design|studio|art|agency|xyz)\b/i,
 ];
 
-/** A bounded visible line (NFR-4) that names no creator, link or file. */
-const styleLine = (max: number) =>
-  line(max).refine((text) => !IDENTITY.some((pattern) => pattern.test(text)), 'No handle, URL or filename');
+const namesIdentity = (text: string): boolean => {
+  const normal = text.normalize('NFKC');
+  return IDENTITY.some((pattern) => pattern.test(normal));
+};
+
+/** A bounded visible line (NFR-4) with no detectable handle, link or file. */
+const styleLine = (max: number) => line(max).refine((text) => !namesIdentity(text), 'No handle, URL or filename');
+
+/** `token` (prompt version, model) with no detectable domain either. */
+const styleToken = token.refine((text) => !namesIdentity(text), 'No handle, URL or filename');
 
 /** One word, no space. */
 const word = styleLine(30).refine((text) => !/\s/.test(text), 'One word');
 
-const unique = (items: readonly unknown[]): boolean => new Set(items.map((item) => JSON.stringify(item))).size === items.length;
+/** Items compared case-insensitively, so `calm` and `Calm` count once. */
+const unique = (items: readonly unknown[]): boolean =>
+  new Set(items.map((item) => JSON.stringify(item).toLowerCase())).size === items.length;
 
 const ColourSchema = z.strictObject({
   role: z.enum(COLOUR_ROLES),
@@ -56,14 +69,14 @@ const ColourSchema = z.strictObject({
 });
 
 const NoStyleSchema = z.strictObject({
-  promptVersion: token,
-  model: token,
+  promptVersion: styleToken,
+  model: styleToken,
   genre: z.literal(NO_STYLE),
 });
 
 const ObservedStyleSchema = z.strictObject({
-  promptVersion: token,
-  model: token,
+  promptVersion: styleToken,
+  model: styleToken,
   genre: kebab.refine((genre) => genre !== NO_STYLE, `${NO_STYLE} takes no other field`),
   palette: kebab,
   mood: z.array(word).min(1).max(3).refine(unique, 'Unique items'),
@@ -92,10 +105,8 @@ export type ObservedStyle = z.infer<typeof ObservedStyleSchema>;
 export type Colour = z.infer<typeof ColourSchema>;
 
 /** One line of `data/styles.jsonl`: the capture id, when it was recorded, and its payload. */
-export const StyleRecordSchema = z.intersection(
-  StylePayloadSchema,
-  z.object({ id: z.string().regex(/^[0-9a-f]{12}$/), recordedAt: z.iso.datetime() }),
-);
+const recordMeta = { id: z.string().regex(/^[0-9a-f]{12}$/), recordedAt: z.iso.datetime() };
+export const StyleRecordSchema = z.union([NoStyleSchema.extend(recordMeta), ObservedStyleSchema.extend(recordMeta)]);
 /** A validated record. */
 export type StyleRecord = z.infer<typeof StyleRecordSchema>;
 

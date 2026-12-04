@@ -10,7 +10,6 @@ import type { Transition } from '../triage/transition.js';
 export interface CommandContext extends EffectDeps {
   /** Injected clock: timestamps of log lines. */
   readonly now: () => Date;
-  readonly err: (line: string) => void;
 }
 
 /** Done. */
